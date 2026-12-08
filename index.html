@@ -863,14 +863,14 @@ tbody tr:hover{background:#fff8ed}
                 jsPDF: {unit:'mm', format:'a4', orientation:'portrait'}
             }).from(element).outputPdf('blob');
             const file = new File([blob], fileName, {type:'application/pdf'});
-            if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share) {
-                await navigator.share({files:[file], title:`Quotation ${q.qId}`, text:message});
+            // Share the actual PDF file. Do not pass text here: some Android share targets
+            // otherwise open WhatsApp with only the caption and silently omit the document.
+            if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+                await navigator.share({files:[file]});
                 return;
             }
             downloadPdfBlob(blob, fileName);
-            const wa = phone ? `https://wa.me/${phone.length===10?'91'+phone:phone}?text=${encodeURIComponent(message+'\nPDF downloaded. Please attach the downloaded PDF.')}` : `https://wa.me/?text=${encodeURIComponent(message+'\nPDF downloaded. Please attach the downloaded PDF.')}`;
-            window.open(wa, '_blank');
-            alert('Quotation PDF download అయింది. WhatsApp chat open అవుతుంది. Download చేసిన PDFని attach చేసి పంపండి.');
+            alert('ఈ browser నుంచి PDFని direct WhatsApp attachment‌గా share చేయడం support కావడం లేదు. PDF Downloads‌లో save అయింది. WhatsApp chat open చేసి Attach → Document ద్వారా ఈ PDF select చేసి పంపండి.');
         } catch(err) {
             if(err && err.name === 'AbortError') return;
             console.error(err);
@@ -1194,13 +1194,14 @@ tbody tr:hover{background:#fff8ed}
             const blob = await html2pdf().set({margin:8,filename:fileName,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(element).outputPdf('blob');
             if(sendWhatsApp) {
                 const file = new File([blob], fileName, {type:'application/pdf'});
-                if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share) {
-                    await navigator.share({files:[file],title:`${gstMode?'Tax Invoice':'Invoice'} ${invoiceNo}`,text:message});
+                // Share the actual PDF file only. WhatsApp can add a caption after the
+                // document is selected; sending text in the Web Share payload can result
+                // in text-only shares on some Android versions.
+                if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+                    await navigator.share({files:[file]});
                 } else {
                     downloadPdfBlob(blob,fileName);
-                    const waPhone = cleanPhone ? (cleanPhone.length===10?'91'+cleanPhone:cleanPhone) : '';
-                    window.open(`${waPhone?'https://wa.me/'+waPhone:'https://wa.me/'}?text=${encodeURIComponent(message+'\nPDF downloaded. Please attach the downloaded PDF.')}`,'_blank');
-                    alert('Bill PDF download అయింది. WhatsApp chat open అవుతుంది. Download చేసిన PDFని attach చేసి పంపండి.');
+                    alert('ఈ browser నుంచి PDFని direct WhatsApp attachment‌గా share చేయడం support కావడం లేదు. PDF Downloads‌లో save అయింది. WhatsApp chat open చేసి Attach → Document ద్వారా ఈ PDF select చేసి పంపండి.');
                 }
             } else {
                 downloadPdfBlob(blob,fileName);
