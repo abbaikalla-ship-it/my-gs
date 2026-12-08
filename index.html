@@ -10,6 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="GS Accounts">
     <link rel="manifest" href="manifest.json">
     <title>GS Interiors - Book Keeping & Accounting App</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
 :root{--navy:#101827;--navy2:#18263b;--red:#ed2337;--red2:#ff5264;--gold:#ffbd59;--bg:#f3f5f9;--card:#fff;--text:#202a3a;--muted:#738096;--line:#e4e9f1;--green:#159b72;--shadow:0 8px 26px rgba(16,24,39,.08)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);margin:0;padding:16px 12px 28px;color:var(--text);-webkit-tap-highlight-color:transparent}
@@ -844,26 +845,44 @@ tbody tr:hover{background:#fff8ed}
         document.getElementById('pdfModal').style.display = 'block';
     }
 
-    function sendWhatsAppFromPDF() {
+    async function sendWhatsAppFromPDF() {
         if(!activePDFQuot) return;
-        let q = activePDFQuot;
-        let msg = `*GS INTERIORS & EXTERIOR*%0A`;
-        msg += `Quotation No: ${q.qId}%0A`;
-        msg += `Date: ${q.date}%0A`;
-        msg += `Customer: ${q.custName} (${q.village})%0A--------------------------------%0A`;
-        q.items.forEach((item, index) => {
-            msg += `${index+1}. ${item.itemName} (${item.width}x${item.height}) - ${item.sft} SFT - ₹${item.amount}%0A`;
-        });
-        msg += `--------------------------------%0A`;
-        if(q.labour) msg += `Labour: +₹${q.labour}%0A`;
-        if(q.transport) msg += `Transport: +₹${q.transport}%0A`;
-        if(q.discount) msg += `Discount: -₹${q.discount}%0A`;
-        msg += `*Grand Total: ₹${Number(q.total ?? q.finalAmt ?? q.subtotal ?? 0).toFixed(2)}*%0A%0A`;
-        msg += `*Spl Notes:* ${q.splNotes}%0A`;
-        msg += `*Terms:* ${q.terms}%0A%0A`;
-        msg += `GS fabrications, Main Road, Jagapatinagaram, Kirlampudi-533431%0AContact: 885223337`;
+        const q = activePDFQuot;
+        const total = Number(q.total ?? q.finalAmt ?? q.subtotal ?? 0);
+        const message = `Dear ${q.custName},\n\nGS Interior & Exteriors - Quotation\nQuotation No: ${q.qId}\nDate: ${q.date}\nGrand Total: ₹${total.toFixed(2)}\n\nPlease find your quotation PDF attached.\n\nGS Interior & Exteriors\nJagapatinagaram, Kirlampudi\nWhatsApp: 8886456356`;
+        const phone = String(q.phone || '').replace(/\D/g,'');
+        const fileName = `GS_Quotation_${String(q.qId).replace(/[^a-z0-9_-]/gi,'_')}.pdf`;
+        try {
+            if(!window.html2pdf) throw new Error('PDF library not loaded');
+            const element = document.getElementById('pdfContentContainer');
+            const blob = await html2pdf().set({
+                margin: 8,
+                filename: fileName,
+                image: {type:'jpeg', quality:0.98},
+                html2canvas: {scale:2, useCORS:true, backgroundColor:'#ffffff'},
+                jsPDF: {unit:'mm', format:'a4', orientation:'portrait'}
+            }).from(element).outputPdf('blob');
+            const file = new File([blob], fileName, {type:'application/pdf'});
+            if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share) {
+                await navigator.share({files:[file], title:`Quotation ${q.qId}`, text:message});
+                return;
+            }
+            downloadPdfBlob(blob, fileName);
+            const wa = phone ? `https://wa.me/${phone.length===10?'91'+phone:phone}?text=${encodeURIComponent(message+'\nPDF downloaded. Please attach the downloaded PDF.')}` : `https://wa.me/?text=${encodeURIComponent(message+'\nPDF downloaded. Please attach the downloaded PDF.')}`;
+            window.open(wa, '_blank');
+            alert('Quotation PDF download అయింది. WhatsApp chat open అవుతుంది. Download చేసిన PDFని attach చేసి పంపండి.');
+        } catch(err) {
+            if(err && err.name === 'AbortError') return;
+            console.error(err);
+            alert('PDF తయారుచేయడంలో సమస్య వచ్చింది. Internet ON చేసి మళ్లీ ప్రయత్నించండి.');
+        }
+    }
 
-        window.open(`https://wa.me/91${q.phone}?text=${msg}`, '_blank');
+    function downloadPdfBlob(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url), 30000);
     }
 
     function closePDFModal() {
@@ -1131,7 +1150,7 @@ tbody tr:hover{background:#fff8ed}
         return [...quotationsList].reverse().find(q => q.custName === cust) || {};
     }
 
-    function generateCustomerInvoice(sendWhatsApp) {
+    async function generateCustomerInvoice(sendWhatsApp) {
         const cust = document.getElementById('ledgerCustomer').value;
         if(!cust || !customerLedgerData[cust]) { alert('ముందుగా Customer select చేయండి.'); return; }
         const data = customerLedgerData[cust];
@@ -1148,19 +1167,49 @@ tbody tr:hover{background:#fff8ed}
         const invoiceNo = 'GS-INV-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + String(Math.floor(Math.random()*900)+100);
         const date = new Date().toLocaleDateString('en-IN');
         const phone = getCustomerPhone(cust, data);
+        const cleanPhone = String(phone || '').replace(/\D/g,'');
         const address = [q.address, q.village].filter(Boolean).join(', ');
-        const taxRows = gstMode ? `<tr><td>GST (${rate}%)</td><td class="right">₹${tax.toFixed(2)}</td></tr>` : '';
-        const gstSplit = gstMode ? `<tr><td>CGST (${rate/2}%)</td><td class="right">₹${(tax/2).toFixed(2)}</td></tr><tr><td>SGST (${rate/2}%)</td><td class="right">₹${(tax/2).toFixed(2)}</td></tr>` : '';
-        const invoiceHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${gstMode?'Tax Invoice':'Invoice'} ${invoiceNo}</title><style>body{font-family:Arial,sans-serif;color:#202a3a;margin:0;padding:24px;background:#fff}.sheet{max-width:760px;margin:auto;border:1px solid #d7deea;padding:28px}.top{display:flex;justify-content:space-between;gap:15px;border-bottom:3px solid #18263b;padding-bottom:18px}.brand{font-size:24px;font-weight:800;color:#18263b}.muted{color:#667085;font-size:12px;line-height:1.6}.title{text-align:right;font-size:21px;font-weight:800;color:#c8172c}.parties{display:flex;justify-content:space-between;gap:20px;margin:24px 0}.box{flex:1;background:#f7f9fc;padding:13px;border-radius:8px;font-size:13px;line-height:1.7}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:13px}th{background:#18263b;color:#fff;text-align:left;padding:11px}td{padding:11px;border-bottom:1px solid #e4e9f1}.right{text-align:right}.total{font-weight:bold;font-size:16px}.foot{margin-top:36px;display:flex;justify-content:space-between;font-size:12px}.sign{border-top:1px solid #777;padding-top:8px;margin-top:55px;text-align:center}@media print{body{padding:0}.sheet{border:0}}</style></head><body><div class="sheet"><div class="top"><div><div class="brand">GS INTERIOR & EXTERIORS</div><div class="muted">Jagapatinagaram, Kirlampudi, Andhra Pradesh - 533431<br>Phone / WhatsApp: 8886456356</div>${gstMode?`<div class="muted"><b>GSTIN:</b> ${gstin}</div>`:''}</div><div class="title">${gstMode?'TAX INVOICE':'INVOICE'}<div class="muted" style="margin-top:8px;text-align:right;color:#344054">Invoice No: ${invoiceNo}<br>Date: ${date}</div></div></div><div class="parties"><div class="box"><b>Bill To</b><br>${escapePLText(cust)}<br>${escapePLText(address || '-')}<br>Phone: ${escapePLText(phone || q.phone || '-')}</div><div class="box"><b>Invoice Details</b><br>Supply: ${gstMode?escapePLText(document.getElementById('customerInvoiceSupply').value):'Non-GST'}<br>Payment: Account statement<br>Currency: INR</div></div><table><thead><tr><th>Description</th><th class="right">Amount</th></tr></thead><tbody><tr><td>Interior / Exterior Works – Customer Account Total</td><td class="right">₹${base.toFixed(2)}</td></tr>${gstMode?`<tr><td>CGST (${rate/2}%)</td><td class="right">₹${(tax/2).toFixed(2)}</td></tr><tr><td>SGST (${rate/2}%)</td><td class="right">₹${(tax/2).toFixed(2)}</td></tr>`:''}<tr class="total"><td>Invoice Total</td><td class="right">₹${grand.toFixed(2)}</td></tr><tr><td>Amount Received / Advance</td><td class="right">- ₹${received.toFixed(2)}</td></tr><tr class="total"><td>Balance Due</td><td class="right">₹${due.toFixed(2)}</td></tr></tbody></table><p class="muted">Amount is based on the customer account as on ${date}. Please contact us for any clarification.</p><div class="foot"><div>Thank you for your business!</div><div class="sign">For GS Interior & Exteriors<br>Authorized Signature</div></div></div><script>window.onload=()=>setTimeout(()=>window.print(),350);<\/script></body></html>`;
-        const win = window.open('', '_blank');
-        if(!win) { alert('Popup blocked. Browserలో popups allow చేసి మళ్లీ ప్రయత్నించండి.'); return; }
-        win.document.open(); win.document.write(invoiceHtml); win.document.close();
-        if(sendWhatsApp) {
-            if(!phone) { alert('Customer phone number దొరకలేదు. Invoice open అయింది; PDF save చేసుకోవచ్చు.'); return; }
-            const waPhone = phone.length === 10 ? '91' + phone : phone;
-            const msg = `Dear ${cust},\n\nGS Interior & Exteriors ${gstMode?'Tax Invoice':'Invoice'}\nInvoice No: ${invoiceNo}\nDate: ${date}\nWork Amount: ₹${base.toFixed(2)}${gstMode?`\nGST (${rate}%): ₹${tax.toFixed(2)}`:''}\nInvoice Total: ₹${grand.toFixed(2)}\nReceived: ₹${received.toFixed(2)}\nBalance Due: ₹${due.toFixed(2)}\n\nThank you.`;
-            window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
-        }
+        const element = document.createElement('div');
+        element.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;z-index:-1;';
+        element.innerHTML = `<div style="font-family:Arial,sans-serif;color:#202a3a;padding:28px;background:#fff;border:1px solid #d7deea;">
+          <div style="display:flex;justify-content:space-between;gap:15px;border-bottom:3px solid #18263b;padding-bottom:18px;">
+            <div><div style="font-size:24px;font-weight:800;color:#18263b;">GS INTERIOR & EXTERIORS</div><div style="color:#667085;font-size:12px;line-height:1.6;">Jagapatinagaram, Kirlampudi, Andhra Pradesh - 533431<br>Phone / WhatsApp: 8886456356</div>${gstMode?`<div style="font-size:12px;"><b>GSTIN:</b> ${gstin}</div>`:''}</div>
+            <div style="text-align:right;font-size:21px;font-weight:800;color:#c8172c;">${gstMode?'TAX INVOICE':'INVOICE'}<div style="margin-top:8px;font-size:12px;color:#344054;font-weight:400;">Invoice No: ${invoiceNo}<br>Date: ${date}</div></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:20px;margin:24px 0;"><div style="flex:1;background:#f7f9fc;padding:13px;border-radius:8px;font-size:13px;line-height:1.7;"><b>Bill To</b><br>${escapePLText(cust)}<br>${escapePLText(address || '-')}<br>Phone: ${escapePLText(phone || q.phone || '-')}</div><div style="flex:1;background:#f7f9fc;padding:13px;border-radius:8px;font-size:13px;line-height:1.7;"><b>Invoice Details</b><br>Supply: ${gstMode?escapePLText(document.getElementById('customerInvoiceSupply').value):'Non-GST'}<br>Payment: Customer account statement<br>Currency: INR</div></div>
+          <table style="width:100%;border-collapse:collapse;margin-top:18px;font-size:13px;"><thead><tr style="background:#18263b;color:#fff;"><th style="text-align:left;padding:11px;">Description</th><th style="text-align:right;padding:11px;">Amount</th></tr></thead><tbody>
+          <tr><td style="padding:11px;border-bottom:1px solid #e4e9f1;">Interior / Exterior Works – Customer Account Total</td><td style="padding:11px;text-align:right;border-bottom:1px solid #e4e9f1;">₹${base.toFixed(2)}</td></tr>
+          ${gstMode?`<tr><td style="padding:11px;">CGST (${rate/2}%)</td><td style="padding:11px;text-align:right;">₹${(tax/2).toFixed(2)}</td></tr><tr><td style="padding:11px;">SGST (${rate/2}%)</td><td style="padding:11px;text-align:right;">₹${(tax/2).toFixed(2)}</td></tr>`:''}
+          <tr style="font-weight:bold;font-size:16px;background:#f5f7fa;"><td style="padding:11px;">Total Amount</td><td style="padding:11px;text-align:right;">₹${grand.toFixed(2)}</td></tr>
+          <tr><td style="padding:11px;">Paid Amount / Received</td><td style="padding:11px;text-align:right;color:#08764e;">- ₹${received.toFixed(2)}</td></tr>
+          <tr style="font-weight:bold;font-size:17px;background:#fff4e5;"><td style="padding:12px;">Balance Due</td><td style="padding:12px;text-align:right;color:#b45309;">₹${due.toFixed(2)}</td></tr></tbody></table>
+          <p style="color:#667085;font-size:12px;margin-top:18px;">Amount is based on the customer account as on ${date}. Please contact us for any clarification.</p>
+          <div style="display:flex;justify-content:space-between;margin-top:42px;font-size:12px;"><div>Thank you for your business!</div><div style="border-top:1px solid #777;padding-top:8px;text-align:center;">For GS Interior & Exteriors<br>Authorized Signature</div></div>
+        </div>`;
+        document.body.appendChild(element);
+        const fileName = `GS_Invoice_${cust.replace(/[^a-z0-9_-]/gi,'_')}_${invoiceNo}.pdf`;
+        const message = `Dear ${cust},\n\nGS Interior & Exteriors - ${gstMode?'Tax Invoice':'Invoice'}\nInvoice No: ${invoiceNo}\nDate: ${date}\nTotal Amount: ₹${grand.toFixed(2)}\nPaid Amount: ₹${received.toFixed(2)}\nBalance Due: ₹${due.toFixed(2)}\n\nPlease find your bill PDF attached.\nThank you.\nGS Interior & Exteriors`;
+        try {
+            if(!window.html2pdf) throw new Error('PDF library not loaded');
+            const blob = await html2pdf().set({margin:8,filename:fileName,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(element).outputPdf('blob');
+            if(sendWhatsApp) {
+                const file = new File([blob], fileName, {type:'application/pdf'});
+                if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share) {
+                    await navigator.share({files:[file],title:`${gstMode?'Tax Invoice':'Invoice'} ${invoiceNo}`,text:message});
+                } else {
+                    downloadPdfBlob(blob,fileName);
+                    const waPhone = cleanPhone ? (cleanPhone.length===10?'91'+cleanPhone:cleanPhone) : '';
+                    window.open(`${waPhone?'https://wa.me/'+waPhone:'https://wa.me/'}?text=${encodeURIComponent(message+'\nPDF downloaded. Please attach the downloaded PDF.')}`,'_blank');
+                    alert('Bill PDF download అయింది. WhatsApp chat open అవుతుంది. Download చేసిన PDFని attach చేసి పంపండి.');
+                }
+            } else {
+                downloadPdfBlob(blob,fileName);
+                alert('Invoice PDF download అయింది.');
+            }
+        } catch(err) {
+            console.error(err);
+            if(err && err.name !== 'AbortError') alert('PDF తయారుచేయడంలో సమస్య వచ్చింది. Internet ON చేసి మళ్లీ ప్రయత్నించండి.');
+        } finally { element.remove(); }
     }
 
     function loadCustomerLedger() {
