@@ -117,6 +117,67 @@ tbody tr:hover{background:#fff8ed}
 /* ===== End premium visual refresh ===== */
 
 </style>
+<style>
+/* ===== GS INTERIOR & EXTERIORS | Signature UI polish ===== */
+:root{
+ --navy:#111827;--navy2:#1c2b43;--red:#c9233a;--red2:#e3475b;
+ --gold:#cda66b;--bg:#f3f5f8;--card:#fff;--text:#202b3b;--muted:#7b8798;
+ --line:#e7ebf1;--green:#16845f;--shadow:0 14px 36px rgba(16,24,39,.075)
+}
+body{background:#f2f4f7}
+#gsLauncher{max-width:600px;padding:30px 20px 34px;justify-content:flex-start;min-height:100svh}
+#gsLauncher:before{background:radial-gradient(ellipse at 50% 0%,#fff 0%,#f6f7f9 48%,#e9edf3 100%)}
+.launch-brand{padding:26px 12px 20px}
+.launch-logo-btn{gap:15px;color:#a47b45;letter-spacing:1.8px}
+.launch-logo-btn img{width:190px;height:190px;border-radius:30px;padding:10px;background:#fff;border:1px solid #e5d5bb;box-shadow:0 18px 44px rgba(17,27,46,.13),0 0 0 7px rgba(255,255,255,.72);transition:transform .25s,box-shadow .25s}
+.launch-logo-btn:active img{transform:scale(.97)}
+.launch-brand h1{font-size:clamp(20px,5vw,26px);line-height:1.25;letter-spacing:1.2px;margin:25px 0 7px;color:#111c30}
+.launch-brand p{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:#8791a1}
+.launch-menu{gap:11px;margin-top:21px}
+.launch-menu button{min-height:65px;padding:13px 17px;border:1px solid #e5e9ef;border-radius:17px;background:linear-gradient(115deg,#fff 0%,#fbfcfd 100%);box-shadow:0 7px 20px rgba(17,27,46,.055);gap:14px;color:#b68a52;font-size:21px;transition:transform .18s,border-color .18s,box-shadow .18s}
+.launch-menu button span{font-size:14px;font-weight:800;letter-spacing:.1px;color:#202b3c}
+.launch-menu button b{font-size:25px;color:#aab3c0;font-weight:500}
+.launch-menu button:hover{transform:translateY(-2px);border-color:#d6bd96;box-shadow:0 12px 25px rgba(17,27,46,.09)}
+.launch-menu button:active{transform:scale(.985);background:#fffaf3}
+.launch-foot{margin-top:auto;padding-top:28px;color:#929baa;font-size:10px;letter-spacing:.6px}
+.container{max-width:860px}
+.header{border-radius:22px;box-shadow:0 15px 34px rgba(17,27,46,.16);border:1px solid rgba(255,255,255,.08)}
+.header .brand-logo{box-shadow:0 7px 18px rgba(0,0,0,.18)}
+.header h2{letter-spacing:.8px}
+.section{box-shadow:0 10px 30px rgba(17,27,46,.055);border-color:#e9edf2}
+.section h3{font-size:19px;letter-spacing:-.25px}
+.form-group{margin-bottom:16px}
+label{margin-bottom:8px;font-size:12px;letter-spacing:.15px}
+input,select,textarea{min-height:49px;border-radius:13px;background:#fcfdff;border-color:#dfe5ed;padding:13px 14px}
+input::placeholder,textarea::placeholder{color:#a3adba}
+.btn{min-height:50px;border-radius:14px;font-weight:850;letter-spacing:.25px}
+.btn:focus-visible,.launch-menu button:focus-visible,.launch-logo-btn:focus-visible{outline:3px solid rgba(205,166,107,.55);outline-offset:3px}
+.calc-box,.card{padding:16px;border-radius:17px}
+.calc-row{font-size:13px}
+.section table{border:1px solid #e9edf2;border-radius:12px;overflow-x:auto}
+th{background:linear-gradient(110deg,#18263b,#263a57)}
+th,td{padding:12px 10px}
+tbody tr:nth-child(even){background:#f7f9fc}
+.pdf-btn,.edit-btn,.del-btn{min-height:34px;padding:8px 12px}
+.footer{padding:18px 10px;color:#8993a2}
+@media(max-width:600px){
+ #gsLauncher{padding:22px 15px calc(25px + env(safe-area-inset-bottom));justify-content:flex-start}
+ .launch-brand{padding:23px 8px 16px}
+ .launch-logo-btn img{width:170px;height:170px;border-radius:27px}
+ .launch-brand h1{font-size:19px;margin-top:22px}
+ .launch-brand p{font-size:10px}
+ .launch-menu{gap:9px;margin-top:17px}
+ .launch-menu button{min-height:58px;padding:11px 14px;border-radius:15px}
+ .launch-menu button span{font-size:13px}
+ .header{margin-bottom:12px}
+ .section{padding:16px 13px}
+ .section h3{font-size:17px}
+ .row{align-items:flex-start}
+}
+@media(max-width:360px){.launch-logo-btn img{width:150px;height:150px}.launch-menu button span{font-size:12px}}
+/* ===== End signature polish ===== */
+
+</style>
 </head>
 <body>
 
